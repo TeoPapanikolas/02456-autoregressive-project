@@ -11,16 +11,21 @@ from torch.nn.utils.rnn import pad_sequence
 
 
 class NoisyPredictor(nn.Module):
-    def __init__(self, vocab_size, embed_dim, hidden_dim, num_layers, num_classes, dropout=0.2):
+    def __init__(self, LSTM_model, num_classes):
         super().__init__()
 
-        self.embedding = nn.Embedding(vocab_size, embed_dim)
+        self.embedding = LSTM_model.embedding
+        self.rnn = LSTM_model.rnn
 
-        self.rnn = nn.LSTM(embed_dim, hidden_dim, num_layers, 
-                           batch_first=True, 
-                           dropout=dropout if num_layers > 1 else 0
-        )
-        self.fc = nn.Linear(hidden_dim, num_classes)
+        hidden_dim = self.rnn.hidden_size
+
+        for param in self.embedding.parameters():
+            param.requires_grad = False
+
+        for param in self.rnn.parameters():
+            param.requires_grad = False
+
+        self.classifier = nn.Linear(hidden_dim, num_classes)
 
     def forward(self, x: torch.Tensor, length):
         x = self.embedding(x)
@@ -28,7 +33,7 @@ class NoisyPredictor(nn.Module):
 
         idx = torch.arange(x.size(0), device=x.device)
         last_hidden = output[idx, length - 1]
-        result = self.fc(last_hidden)
+        result = self.classifier(last_hidden)
 
         return result
 
@@ -59,6 +64,9 @@ def make_noisy(x, lengths):
 # NoisyPredictor training
 def train(predictor, train_loader, optimizer, config, device="cpu"):
     predictor.train()
+
+    predictor.embedding.eval()
+    predictor.rnn.eval()
 
     total_loss = 0
     total_correct = 0
@@ -134,4 +142,3 @@ def validation(predictor, val_data, optimizer, config, device="cpu"):
     avg_accuracy = total_correct / total_tokens
 
     return avg_loss, avg_accuracy
-

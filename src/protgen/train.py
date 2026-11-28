@@ -84,13 +84,17 @@ def main():
         validation = LSTM.validation
 
     elif config["model_name"] == 'ClassifierLSTM':
-        model = ClassifierLSTM.NoisyPredictor(
+        LSTM_model = LSTM.LSTMModel(
             vocab_size = config["vocab_size"],
-            embed_dim = config["embed_dim"],
+            embed_dim = config["embed_dim"], 
             hidden_dim = config["hidden_dim"],
             num_layers = config["num_layers"],
-            num_classes = config["num_classes"],
             dropout = config["dropout"]
+        ).to(device)
+
+        model = ClassifierLSTM.NoisyPredictor(
+            LSTM_model = LSTM_model,
+            num_classes = config["num_classes"]
         ).to(device)
         train = ClassifierLSTM.train
         validation = ClassifierLSTM.validation
