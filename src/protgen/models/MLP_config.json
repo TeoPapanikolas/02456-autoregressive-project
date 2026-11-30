@@ -26,13 +26,25 @@
         "Y": 22
     },
     "vocab_size": 23,
+    "num_classes": 3,
     "pad_id": 0,
     "bos_id": 1,
     "eos_id": 2,
-    "num_epochs": 10,
-    "context_size": 3,
+    "num_epochs": 100,
     "embed_dim": 32,
     "hidden_dim": 128,
+    "context_size": 3,
+    "num_layers": 2,
+    "dropout": 0.2,
+    "drop_probability": 0.1,
+    "guidance_param": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        5.0,
+        10.0
+    ],
     "max_length": 128,
     "learning_rate": 0.0001
 }

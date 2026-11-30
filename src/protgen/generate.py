@@ -6,8 +6,8 @@ import torch
 from protgen.models import MLP, LSTM
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Train")
-    parser.add_argument("--model-name", type=str, default='LSTM')
+    parser = argparse.ArgumentParser(description="Generatation")
+    parser.add_argument("--model-name", type=str, default='LSTM') # MLP, LSTM
     parser.add_argument("--output-number", type=int, default=200)
     return parser.parse_args()
 

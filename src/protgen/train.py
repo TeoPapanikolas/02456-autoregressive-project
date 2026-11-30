@@ -1,15 +1,17 @@
 import argparse
+import sys
 import json
 import torch
 from protgen.data import ProteinDataset
 from torch.utils.data import DataLoader
 
 from protgen.models import MLP, LSTM, ClassifierLSTM
-
+from protgen.models import ClassifierGuidance as CG
+from protgen.models import ClassifierGuidanceFree as CGF
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Train")
-    parser.add_argument("--model-name", type=str, default='ClassifierLSTM')
+    parser.add_argument("--model-name", type=str, default='CGF') # MLP, LSTM, ClassifierLSTM, CG, CGF
     parser.add_argument("--num-epochs", type=int, default=100)
     parser.add_argument("--embed-dim", type=int, default=32)
     parser.add_argument("--hidden-dim", type=int, default=128)
@@ -55,6 +57,10 @@ def main():
         "num_layers": args.num_layers,
         "dropout": args.dropout,
 
+        # CG/CGF specific
+        "drop_probability": 0.1,
+        "guidance_param": [0.0, 1.0, 2.0, 3.0, 5.0, 10.0],
+
         "max_length": 128,
         "learning_rate": args.learning_rate
     }
@@ -99,6 +105,22 @@ def main():
         train = ClassifierLSTM.train
         validation = ClassifierLSTM.validation
 
+    elif config["model_name"] == 'CG':
+        with open(f"src/protgen/models/{config["model_name"]}_config.json", "w", encoding="utf-8") as f:
+            json.dump(config, f, indent=4)
+        sys.exit()
+
+    elif config["model_name"] == 'CGF':
+        model = CGF.CFGLSTM(
+            vocab_size=config["vocab_size"],
+            embed_dim=config["embed_dim"],
+            hidden_dim=config["hidden_dim"],
+            num_layers=config["num_layers"],
+            num_classes=config["num_classes"],
+            dropout=config["dropout"]
+        ).to(device)
+        train = CGF.train
+        validation = CGF.validation
 
     optimizer = torch.optim.Adam(model.parameters(), lr=config["learning_rate"])
 
@@ -107,6 +129,8 @@ def main():
         "val_loss": [],
         "train_acc": [],
         "val_acc": [],
+        "val_cond_loss": [],
+        "val_uncond_loss": [],
         "best_val_loss": "",
         "best_val_acc": "",
         "best_epoch": ""
@@ -119,7 +143,19 @@ def main():
     # Training and validation loop
     for epoch in range(config["num_epochs"]):
         train_loss, train_acc = train(model, train_loader, optimizer, config, device)
-        val_loss, val_acc = validation(model, val_loader, optimizer, config, device)
+
+        if config["model_name"] == 'CGF':
+            cond_loss, uncond_loss = validation(model, val_loader, optimizer, config, device)
+
+            p = config["drop_probability"]
+
+            val_loss = (1 - p) * cond_loss + p * uncond_loss
+            val_acc = 0
+
+            history["val_cond_loss"].append(cond_loss)
+            history["val_uncond_loss"].append(uncond_loss)
+        else:
+            val_loss, val_acc = validation(model, val_loader, optimizer, config, device)
         
         history["train_loss"].append(train_loss)
         history["val_loss"].append(val_loss)
@@ -129,6 +165,8 @@ def main():
         # find the best model
         if val_loss < best_val_loss:
             counter = 0
+
+            best_val_loss = val_loss
 
             history["best_val_loss"] = val_loss
             history["best_val_acc"] = val_acc

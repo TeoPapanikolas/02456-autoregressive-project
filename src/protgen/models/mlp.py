@@ -24,6 +24,7 @@ class AutoregressiveMLP(nn.Module):
 def train(model, train_loader, optimizer, config, device="cpu"):
     model.train()
     total_loss = 0
+    total_correct, total_tokens, total_batches = 0, 0, 0
 
     for x, x_shifted, y, length in train_loader:
         x = x.to(device)
@@ -43,6 +44,11 @@ def train(model, train_loader, optimizer, config, device="cpu"):
         inputs = windows.reshape(B * L, C)
         targets = x_shifted.reshape(B * L)
 
+        mask = targets != IGNORE_INDEX
+        valid_tokens = mask.sum().item()
+        if valid_tokens == 0:
+            continue
+
         outputs = model(inputs)
 
         loss = F.cross_entropy(
@@ -56,16 +62,22 @@ def train(model, train_loader, optimizer, config, device="cpu"):
         optimizer.step()
 
         total_loss += loss.item()
+        predictions = outputs.argmax(dim=-1)
+        total_correct += ((predictions == targets) & mask).sum().item()
+        total_tokens += valid_tokens
+        total_batches += 1
 
-    avg_loss = total_loss / len(train_loader)
+    avg_loss = total_loss / total_batches
+    avg_accuracy = total_correct / total_tokens
 
-    return avg_loss, 0
+    return avg_loss, avg_accuracy
 
 # MLP validation
 @torch.no_grad()
 def validation(model, val_data, optimizer, config, device="cpu"):
     model.eval()
     val_loss = 0
+    total_correct, total_tokens, total_batches = 0, 0, 0
     for x, x_shifted, y, length in val_data:
         x = x.to(device)
         x_shifted = x_shifted.to(device)
@@ -75,13 +87,23 @@ def validation(model, val_data, optimizer, config, device="cpu"):
         B, L, C = windows.shape
         inputs = windows.reshape(B * L, C)
         targets = x_shifted.reshape(B * L)
+        mask = targets != IGNORE_INDEX
+        valid_tokens = mask.sum().item()
+        if valid_tokens == 0:
+            continue
+
         outputs = model(inputs)
 
         val_loss += F.cross_entropy(outputs, targets, ignore_index=IGNORE_INDEX).item()
-    
-    avg_loss = val_loss / len(val_data)
+        predictions = outputs.argmax(dim=-1)
+        total_correct += ((predictions == targets) & mask).sum().item()
+        total_tokens += valid_tokens
+        total_batches += 1
 
-    return avg_loss, 0
+    avg_loss = val_loss / total_batches
+    avg_accuracy = total_correct / total_tokens
+
+    return avg_loss, avg_accuracy
 
 # MLP generate
 @torch.no_grad()
@@ -89,9 +111,9 @@ def generate(model, config, device, temperature=1.0):
     model.eval()
     tokens = [config["bos_id"]]
     for _ in range(config["max_length"]):
-        context = tokens[-model.context_size:]
+        context = tokens[-config["context_size"]:]
 
-        context = [config["pad_id"]] * (model.context_size - len(context)) + context
+        context = [config["pad_id"]] * (config["context_size"] - len(context)) + context
 
         x = torch.tensor([context], dtype=torch.long, device=device)
 
