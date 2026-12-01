@@ -8,8 +8,8 @@ from protgen.models import ClassifierGuidanceFree as CGF
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Generate Guidance")
-    parser.add_argument("--model-name", type=str, default='CGF') # CG, CGF
-    parser.add_argument("--target-family", type=float, default=0) # {'AcyP': 0, 'HPr': 1, 'HU': 2}
+    parser.add_argument("--model-name", type=str, default='CG') # CG, CGF
+    parser.add_argument("--target-family", type=int, default=0, choices=[0, 1, 2]) # {'AcyP': 0, 'HPr': 1, 'HU': 2}
     parser.add_argument("--output-number", type=int, default=200)
 
     return parser.parse_args()
@@ -46,10 +46,11 @@ def main():
         )
 
     vocab = {v: k for k, v in config["vocab"].items()}
-    rows = []
 
     print(f"All guidance param: {config["guidance_param"]}")
     for guidance_param in config["guidance_param"]:
+        rows = []
+
         print(f"Guidance param: {guidance_param}")
         for num in range(args.output_number):
             generated = generate_guided(model, config, args.target_family, guidance_param, device)

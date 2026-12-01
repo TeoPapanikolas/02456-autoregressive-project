@@ -18,7 +18,7 @@ from protgen.models import MLP, LSTM, ClassifierLSTM
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Graph")
-    parser.add_argument("--model-name", type=str, default='CGF') # MLP, LSTM, ClassifierLSTM, CGF
+    parser.add_argument("--model-name", type=str, default='ClassifierLSTM') # MLP, LSTM, ClassifierLSTM, CGF
     parser.add_argument("--yaxis", type=str, default='Loss') # Loss, Accuracy
     parser.add_argument("--show-best-point", type=str, default=True) # True, False
 

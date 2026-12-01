@@ -98,6 +98,7 @@ def main():
             dropout = config["dropout"]
         ).to(device)
 
+        LSTM_model.load_state_dict(torch.load("src/protgen/models/best_LSTM_model.pt", map_location=device, weights_only=True))
         model = ClassifierLSTM.NoisyPredictor(
             LSTM_model = LSTM_model,
             num_classes = config["num_classes"]
@@ -106,11 +107,13 @@ def main():
         validation = ClassifierLSTM.validation
 
     elif config["model_name"] == 'CG':
+        config["guidance_param"] = [0.0, 1.0, 2.0, 3.0, 5.0, 10.0]
         with open(f"src/protgen/models/{config["model_name"]}_config.json", "w", encoding="utf-8") as f:
             json.dump(config, f, indent=4)
         sys.exit()
 
     elif config["model_name"] == 'CGF':
+        config["guidance_param"] = [-1.0, 0.0, 1.0, 2.0, 4.0, 9.0]
         model = CGF.CFGLSTM(
             vocab_size=config["vocab_size"],
             embed_dim=config["embed_dim"],

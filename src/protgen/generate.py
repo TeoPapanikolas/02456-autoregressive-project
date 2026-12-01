@@ -46,7 +46,7 @@ def main():
     rows = []
 
     for num in range(args.output_number):
-        generated = generate(model, config, device, config["max_length"])
+        generated = generate(model, config, device)
         sequence = ''.join(
             vocab[i] for i in generated
         )
